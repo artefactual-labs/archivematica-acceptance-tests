@@ -33,7 +33,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 		curl \
 		git \
 		gnupg \
-		jq \
 		locales
 
 RUN locale-gen en_US.UTF-8
@@ -42,26 +41,6 @@ ENV LANGUAGE=en_US:en
 ENV LC_ALL=en_US.UTF-8
 
 ENV PATH=${PYTHON_INSTALL_DIR}/venv/bin:${SELENIUM_DIR}/bin:$PATH
-
-# -----------------------------------------------------------------------------
-
-FROM base AS browsers-builder
-
-ARG SELENIUM_DIR=/selenium
-
-RUN set -ex \
-	&& SELENIUM_CACHE=${SELENIUM_DIR}/cache \
-	&& SELENIUM_BIN=${SELENIUM_DIR}/bin \
-	&& mkdir -p $SELENIUM_CACHE $SELENIUM_BIN \
-	&& SELENIUM_MANAGER_DOWNLOAD_URL=$(curl -sL -o /dev/null -w '%{url_effective}' https://github.com/SeleniumHQ/selenium_manager_artifacts/releases/latest | sed -e 's|/tag/\(.*\)|/download/\1/selenium-manager-linux-x86_64|g') \
-	&& curl -o $SELENIUM_BIN/selenium-manager -L $SELENIUM_MANAGER_DOWNLOAD_URL \
-	&& chmod +x $SELENIUM_BIN/selenium-manager \
-	&& CHROME_OUTPUT=$($SELENIUM_BIN/selenium-manager --cache-path $SELENIUM_CACHE --browser chrome --output JSON) \
-	&& FIREFOX_OUTPUT=$($SELENIUM_BIN/selenium-manager --cache-path $SELENIUM_CACHE --browser firefox --output JSON) \
-	&& ln -s $(echo $CHROME_OUTPUT | jq -r '.result.browser_path') $SELENIUM_BIN/google-chrome \
-	&& ln -s $(echo $CHROME_OUTPUT | jq -r '.result.driver_path') $SELENIUM_BIN/chromedriver \
-	&& ln -s $(echo $FIREFOX_OUTPUT | jq -r '.result.browser_path') $SELENIUM_BIN/firefox \
-	&& ln -s $(echo $FIREFOX_OUTPUT | jq -r '.result.driver_path') $SELENIUM_BIN/geckodriver
 
 # -----------------------------------------------------------------------------
 
@@ -94,13 +73,20 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 
 # -----------------------------------------------------------------------------
 
+FROM python-builder AS browsers-builder
+
+COPY install_browsers.py ./
+RUN python install_browsers.py
+
+# -----------------------------------------------------------------------------
+
 FROM base AS archivematica-acceptance-tests
 
 ARG USER_ID=1000
 ARG GROUP_ID=1000
 ARG PYTHON_INSTALL_DIR=/python
 
-ENV SE_MANAGER_PATH=${SELENIUM_DIR}/bin/selenium-manager
+ENV SE_CACHE_PATH=${SELENIUM_DIR}/cache
 ENV SE_CHROME_PATH=${SELENIUM_DIR}/bin/google-chrome
 ENV SE_FIREFOX_PATH=${SELENIUM_DIR}/bin/firefox
 
@@ -127,7 +113,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 		tzdata \
 		unzip
 
-COPY --chown=${USER_ID}:${GROUP_ID} --from=browsers-builder --link /selenium /selenium
+COPY --chown=${USER_ID}:${GROUP_ID} --from=browsers-builder --link ${SELENIUM_DIR} ${SELENIUM_DIR}
 COPY --chown=${USER_ID}:${GROUP_ID} --from=python-builder --link ${PYTHON_INSTALL_DIR} ${PYTHON_INSTALL_DIR}
 COPY --chown=${USER_ID}:${GROUP_ID} --link . /home/artefactual/acceptance-tests
 
