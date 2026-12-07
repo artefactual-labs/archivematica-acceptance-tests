@@ -2,8 +2,8 @@ ARG TARGET=archivematica-acceptance-tests
 
 ARG UBUNTU_VERSION=26.04
 # Pin the Docker tool image independently for reproducible builds.
-ARG UV_VERSION=0.13.10
-ARG UV_DIGEST=sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
+ARG UV_VERSION=0.13.13
+ARG UV_DIGEST=sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af
 ARG PYTHON_INSTALL_DIR=/python
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION}@${UV_DIGEST} AS uv
